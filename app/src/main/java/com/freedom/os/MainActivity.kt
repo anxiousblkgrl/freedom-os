@@ -2,6 +2,11 @@ package com.freedom.os
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
+import android.content.pm.PackageManager
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
@@ -36,7 +41,10 @@ class MainActivity : Activity() {
         "Free Play" to "https://free-play-freedom-games.itsfreedom.chatgpt.site",
         "Radio Garden" to "https://radio.garden/",
         "myNoise" to "https://mynoise.net/",
-        "Poolsuite" to "https://poolsuite.net/"
+        "Poolsuite" to "https://poolsuite.net/",
+        "Bookshelf" to "https://archive.org/details/texts",
+        "Project Gutenberg" to "https://www.gutenberg.org/",
+        "LibriVox" to "https://librivox.org/"
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -126,6 +134,7 @@ class MainActivity : Activity() {
 
         val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         heading.addView(sectionTitle("Your spaces"), LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(actionText("APPS", aqua) { showAppLibrary() })
         heading.addView(actionText("+ make a space", coral) { addSpace() })
         root.addView(heading)
 
@@ -207,7 +216,7 @@ class MainActivity : Activity() {
         content.removeAllViews()
         val selected = when (activeSpace.lowercase(Locale.getDefault())) {
             "listen", "listening room", "music" -> listOf("Radio Garden", "myNoise", "Poolsuite")
-            "read", "reading room", "books" -> listOf("Morning Paper", "Free School")
+            "read", "reading room", "books" -> listOf("Bookshelf", "Project Gutenberg", "LibriVox", "Morning Paper", "Free School")
             "play", "free play", "games" -> listOf("Free Play")
             "create", "writing", "studio" -> listOf("Muse Tarot Academy", "Muse Tarot")
             else -> listOf("Morning Paper", "Muse Tarot", "Free School", "Free Play", "Muse Tarot Academy", "Radio Garden")
@@ -220,16 +229,19 @@ class MainActivity : Activity() {
             "Free Play" to "Games & new worlds",
             "Radio Garden" to "Radio from everywhere",
             "myNoise" to "Build your soundscape",
-            "Poolsuite" to "Poolside internet radio"
+            "Poolsuite" to "Poolside internet radio",
+            "Bookshelf" to "Browse free ebooks & texts",
+            "Project Gutenberg" to "Free classic ebooks",
+            "LibriVox" to "Free public-domain audiobooks"
         )
-        val symbols = mapOf("Morning Paper" to "✷", "Muse Tarot" to "☾", "Muse Tarot Academy" to "✧", "Free School" to "▤", "Free Play" to "▦", "Radio Garden" to "♫", "myNoise" to "◉", "Poolsuite" to "☼")
+        val symbols = mapOf("Morning Paper" to "✷", "Muse Tarot" to "☾", "Muse Tarot Academy" to "✧", "Free School" to "▤", "Free Play" to "▦", "Radio Garden" to "♫", "myNoise" to "◉", "Poolsuite" to "☼", "Bookshelf" to "▤", "Project Gutenberg" to "✧", "LibriVox" to "♫")
         val colors = listOf(Color.rgb(250, 224, 205), Color.rgb(211, 235, 229), Color.rgb(235, 226, 199), Color.rgb(226, 218, 239))
         selected.forEachIndexed { index, name ->
             val tile = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(12), dp(12), dp(12))
                 background = shape(colors[index % colors.size], 16)
-                setOnClickListener { shortcuts[name]?.let { openUrl(it) } }
+                setOnClickListener { shortcuts[name]?.let { openWindow(name, it) } }
                 isClickable = true
                 isFocusable = true
             }
@@ -328,8 +340,63 @@ class MainActivity : Activity() {
             .setPositiveButton("Got it", null).show()
     }
 
-    private fun openUrl(url: String) {
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    private fun openUrl(url: String) { openWindow("Web app", url) }
+
+    private fun openWindow(title: String, url: String) {
+        val dialog = Dialog(this)
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = shape(Color.rgb(250, 248, 240), 18, Color.rgb(73, 174, 174))
+            clipToOutline = true
+        }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(13), dp(9), dp(8), dp(9))
+            setBackgroundColor(Color.rgb(22, 43, 58))
+        }
+        bar.addView(label("▣  $title", 13f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(label("−", 23f, Color.rgb(255, 190, 143), true).apply {
+            setPadding(dp(12), 0, dp(12), 0)
+            setOnClickListener { dialog.dismiss(); Toast.makeText(this@MainActivity, "$title minimized. Reopen it from your space.", Toast.LENGTH_SHORT).show() }
+        })
+        bar.addView(label("×", 23f, Color.WHITE, true).apply {
+            setPadding(dp(10), 0, dp(5), 0)
+            setOnClickListener { dialog.dismiss() }
+        })
+        val web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            webViewClient = WebViewClient()
+            webChromeClient = WebChromeClient()
+            loadUrl(url)
+        }
+        shell.addView(bar, LinearLayout.LayoutParams(-1, dp(48)))
+        shell.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
+        dialog.setContentView(shell)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.setOnDismissListener { web.destroy() }
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * .94f).toInt(), (resources.displayMetrics.heightPixels * .78f).toInt())
+    }
+
+    private fun showAppLibrary() {
+        val pm = packageManager
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = pm.queryIntentActivities(launcher, PackageManager.MATCH_ALL)
+            .filter { it.activityInfo.packageName != packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(pm).toString().lowercase(Locale.getDefault()) }
+        val names = apps.map { it.loadLabel(pm).toString() }.toTypedArray()
+        if (apps.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("App library").setMessage("No launchable apps were found on this phone.")
+                .setPositiveButton("Close", null).show()
+            return
+        }
+        AlertDialog.Builder(this).setTitle("Your app library").setItems(names) { _, which ->
+            val launch = pm.getLaunchIntentForPackage(apps[which].activityInfo.packageName)
+            if (launch != null) startActivity(launch)
+        }.setNegativeButton("Close", null).show()
     }
 
     private inner class SunsetScene(context: Activity) : View(context) {
