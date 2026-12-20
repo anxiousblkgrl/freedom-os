@@ -3,7 +3,12 @@ package com.freedom.os
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -36,6 +41,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(246, 242, 230)
+        window.navigationBarColor = Color.rgb(246, 242, 230)
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         spaces.addAll(prefs.getString("spaces", "Today|Create|Read|Listen|Play").orEmpty().split("|").filter { it.isNotBlank() })
         if (spaces.isEmpty()) spaces.addAll(listOf("Today", "Create", "Read", "Listen", "Play"))
         activeSpace = prefs.getString("active_space", spaces.first()) ?: spaces.first()
@@ -44,6 +52,11 @@ class MainActivity : Activity() {
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private val ink = Color.rgb(22, 43, 58)
+    private val muted = Color.rgb(100, 119, 126)
+    private val coral = Color.rgb(242, 111, 91)
+    private val aqua = Color.rgb(73, 174, 174)
+    private val cream = Color.rgb(246, 242, 230)
 
     private fun shape(color: Int, radius: Int = 18, stroke: Int = Color.TRANSPARENT): GradientDrawable =
         GradientDrawable().apply {
@@ -61,20 +74,17 @@ class MainActivity : Activity() {
             includeFontPadding = true
         }
 
-    private fun sectionTitle(value: String): TextView = label(value.uppercase(Locale.getDefault()), 11f, Color.rgb(125, 222, 231), true).apply {
-        letterSpacing = 0.14f
+    private fun sectionTitle(value: String): TextView = label(value, 17f, ink, true).apply {
         setPadding(0, dp(22), 0, dp(10))
     }
 
     private fun render() {
-        val scroll = ScrollView(this).apply { fillViewport = true }
+        val scroll = ScrollView(this)
+        scroll.setFillViewport(true)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(28))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(7, 17, 39), Color.rgb(16, 31, 65), Color.rgb(37, 25, 66))
-            )
+            setPadding(dp(20), dp(15), dp(20), dp(24))
+            setBackgroundColor(cream)
         }
         scroll.addView(root)
         setContentView(scroll)
@@ -83,38 +93,41 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        masthead.addView(label("✦  FREEDOM", 14f, Color.rgb(105, 231, 235), true), LinearLayout.LayoutParams(0, -2, 1f))
-        masthead.addView(label(SimpleDateFormat("EEE  •  MMM d", Locale.getDefault()).format(Date()).uppercase(Locale.getDefault()), 10f, Color.rgb(184, 199, 223), true))
+        masthead.addView(label("freedom os", 22f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        masthead.addView(label(SimpleDateFormat("EEE  ·  MMM d", Locale.getDefault()).format(Date()), 11f, muted, true))
         root.addView(masthead)
+        root.addView(label("YOUR SPACE. YOUR WAY.", 9f, aqua, true).apply {
+            letterSpacing = 0.18f
+            setPadding(0, dp(2), 0, dp(13))
+        })
 
-        val hero = LinearLayout(this).apply {
+        val hero = FrameLayout(this).apply {
+            background = shape(Color.WHITE, 22)
+            clipToOutline = true
+        }
+        hero.addView(SunsetScene(this), FrameLayout.LayoutParams(-1, dp(188)))
+        val heroText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(20), dp(18), dp(20))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(20, 83, 119), Color.rgb(94, 45, 105), Color.rgb(190, 83, 91))
-            ).apply { cornerRadius = dp(24).toFloat() }
+            setPadding(dp(17), dp(15), dp(17), dp(10))
         }
         val greeting = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
-            in 5..11 -> "Good morning."
-            in 12..17 -> "Good afternoon."
-            else -> "Good evening."
+            in 5..11 -> "A fresh little start."
+            in 12..17 -> "Make room for the good stuff."
+            else -> "The day is still yours."
         }
-        hero.addView(label(greeting, 13f, Color.rgb(235, 242, 255)))
-        hero.addView(label("Your phone.\nYour universe.", 30f, Color.WHITE, true).apply {
+        heroText.addView(label(greeting, 12f, Color.WHITE, true))
+        heroText.addView(label("Your phone.\nYour universe.", 27f, Color.WHITE, true).apply {
+            setShadowLayer(dp(4).toFloat(), 0f, dp(2).toFloat(), Color.rgb(28, 50, 72))
             setPadding(0, dp(5), 0, dp(5))
-            setLineSpacing(dp(1).toFloat(), 1f)
         })
-        hero.addView(label("A little more room to be all of you.", 13f, Color.rgb(239, 222, 232)))
-        root.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        heroText.addView(label("A little space to do life your way.", 11f, Color.WHITE))
+        hero.addView(heroText, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        root.addView(hero, LinearLayout.LayoutParams(-1, dp(188)).apply { bottomMargin = dp(4) })
 
-        val spaceHeading = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        spaceHeading.addView(sectionTitle("Your spaces"), LinearLayout.LayoutParams(0, -2, 1f))
-        spaceHeading.addView(actionText("+ CREATE", Color.rgb(255, 166, 143)) { addSpace() })
-        root.addView(spaceHeading)
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        heading.addView(sectionTitle("Your spaces"), LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(actionText("+ make a space", coral) { addSpace() })
+        root.addView(heading)
 
         val horizontal = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         spaceBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -122,69 +135,71 @@ class MainActivity : Activity() {
         root.addView(horizontal)
         rebuildSpaceBar()
 
-        val manage = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        manage.addView(actionText("EDIT SPACE", Color.rgb(172, 192, 220)) { renameSpace() })
-        manage.addView(label("  ·  ", 12f, Color.rgb(100, 120, 155)))
-        manage.addView(actionText("REMOVE", Color.rgb(172, 192, 220)) { removeSpace() })
-        root.addView(manage)
+        val editRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        editRow.addView(actionText("EDIT", muted) { renameSpace() })
+        editRow.addView(actionText("REMOVE", muted) { removeSpace() })
+        root.addView(editRow)
 
         root.addView(sectionTitle("Now entering"))
-        root.addView(label(activeSpace, 25f, Color.WHITE, true))
-        root.addView(label(spaceSubtitle(), 12f, Color.rgb(174, 193, 219)).apply { setPadding(0, dp(3), 0, dp(12)) })
+        root.addView(label(activeSpace, 24f, ink, true))
+        root.addView(label(spaceSubtitle(), 12f, muted).apply { setPadding(0, dp(2), 0, dp(10)) })
 
         content = GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
         root.addView(content)
         populateContent()
 
-        root.addView(sectionTitle("Always within reach"))
-        val toolbar = LinearLayout(this).apply {
+        root.addView(sectionTitle("The little helpers"))
+        val helperRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = shape(Color.rgb(20, 35, 66), 18, Color.rgb(54, 80, 119))
-            setPadding(dp(6), dp(7), dp(6), dp(7))
+            background = shape(Color.rgb(255, 255, 255), 18, Color.rgb(222, 217, 202))
+            setPadding(dp(5), dp(5), dp(5), dp(5))
         }
-        toolbar.addView(toolbarAction("♫", "Listen") { openUrl("https://radio.garden/") }, LinearLayout.LayoutParams(0, -2, 1f))
-        toolbar.addView(toolbarAction("✎", "Notes") { quickNote() }, LinearLayout.LayoutParams(0, -2, 1f))
-        toolbar.addView(toolbarAction("◎", "Capture") { captureInfo() }, LinearLayout.LayoutParams(0, -2, 1f))
-        root.addView(toolbar)
-        root.addView(label("MADE TO MOVE WITH YOU  ✦  VERSION 0.2", 9f, Color.rgb(103, 132, 170)).apply {
+        helperRow.addView(helper("♫", "Listen") { openUrl("https://radio.garden/") }, LinearLayout.LayoutParams(0, -2, 1f))
+        helperRow.addView(helper("✎", "Notes") { quickNote() }, LinearLayout.LayoutParams(0, -2, 1f))
+        helperRow.addView(helper("▣", "Capture") { captureInfo() }, LinearLayout.LayoutParams(0, -2, 1f))
+        helperRow.addView(helper("☼", "Focus") { Toast.makeText(this, "Focus tools are coming in a future update.", Toast.LENGTH_SHORT).show() }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(helperRow)
+        root.addView(label("COLLECT MOMENTS. FOLLOW CURIOSITY. REPEAT.", 9f, muted, true).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(22), 0, 0)
-            letterSpacing = 0.12f
+            letterSpacing = 0.08f
+            setPadding(0, dp(20), 0, 0)
         })
     }
 
     private fun actionText(value: String, color: Int, action: () -> Unit): TextView =
         label(value, 10f, color, true).apply {
-            letterSpacing = 0.08f
             setPadding(dp(8), dp(12), dp(8), dp(12))
             setOnClickListener { action() }
         }
 
     private fun spaceSubtitle(): String = when (activeSpace.lowercase(Locale.getDefault())) {
-        "today" -> "Your daily landing place. Start anywhere."
-        "create" -> "Make things, collect ideas, follow the thread."
-        "read" -> "A quiet corner for pages, lessons and rabbit holes."
+        "today" -> "A landing place for whatever kind of day this is."
+        "create" -> "Ideas, experiments, words and works in progress."
+        "read" -> "Books, lessons, articles and rabbit holes."
         "listen" -> "Soundtracks, radio and a change of atmosphere."
         "play" -> "Games, experiments and unapologetic fun."
-        else -> "Your space, your rules. Make it yours."
+        else -> "A little world, arranged exactly how you like it."
     }
 
     private fun rebuildSpaceBar() {
         spaceBar.removeAllViews()
-        spaces.forEach { name ->
+        val accents = listOf(Color.rgb(242, 111, 91), Color.rgb(76, 170, 177), Color.rgb(235, 178, 90), Color.rgb(139, 128, 177), Color.rgb(92, 145, 117))
+        val symbols = listOf("☼", "✳", "▤", "♫", "▦", "✦", "◈")
+        spaces.forEachIndexed { index, name ->
             val selected = name == activeSpace
-            val chip = TextView(this).apply {
-                text = if (selected) "✦  $name" else name
-                textSize = 12f
-                typeface = Typeface.create("sans-serif", if (selected) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(if (selected) Color.rgb(8, 25, 48) else Color.rgb(211, 222, 240))
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(15), dp(11), dp(15), dp(11))
-                background = shape(if (selected) Color.rgb(105, 231, 235) else Color.rgb(27, 43, 75), 30,
-                    if (selected) Color.rgb(105, 231, 235) else Color.rgb(57, 78, 113))
+                setPadding(dp(13), dp(10), dp(13), dp(10))
+                background = shape(if (selected) Color.rgb(255, 255, 255) else Color.rgb(237, 232, 218), 15,
+                    if (selected) accents[index % accents.size] else Color.rgb(226, 219, 201))
                 setOnClickListener { activeSpace = name; saveSpaces(); render() }
             }
-            spaceBar.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8); bottomMargin = dp(8) })
+            val icon = label(symbols[index % symbols.size], 23f, accents[index % accents.size], true)
+            icon.gravity = Gravity.CENTER
+            tile.addView(icon)
+            tile.addView(label(name, 11f, ink, selected).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
+            spaceBar.addView(tile, LinearLayout.LayoutParams(dp(83), dp(82)).apply { rightMargin = dp(8); bottomMargin = dp(6) })
         }
     }
 
@@ -207,27 +222,23 @@ class MainActivity : Activity() {
             "myNoise" to "Build your soundscape",
             "Poolsuite" to "Poolside internet radio"
         )
-        val symbols = mapOf("Morning Paper" to "✷", "Muse Tarot" to "☾", "Muse Tarot Academy" to "✧", "Free School" to "▤", "Free Play" to "⌁", "Radio Garden" to "♫", "myNoise" to "◉", "Poolsuite" to "☼")
+        val symbols = mapOf("Morning Paper" to "✷", "Muse Tarot" to "☾", "Muse Tarot Academy" to "✧", "Free School" to "▤", "Free Play" to "▦", "Radio Garden" to "♫", "myNoise" to "◉", "Poolsuite" to "☼")
+        val colors = listOf(Color.rgb(250, 224, 205), Color.rgb(211, 235, 229), Color.rgb(235, 226, 199), Color.rgb(226, 218, 239))
         selected.forEachIndexed { index, name ->
             val tile = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(14), dp(12), dp(14))
-                background = shape(if (index % 3 == 0) Color.rgb(27, 49, 83) else Color.rgb(25, 39, 72), 18,
-                    Color.rgb(54, 78, 117))
+                setPadding(dp(14), dp(12), dp(12), dp(12))
+                background = shape(colors[index % colors.size], 16)
                 setOnClickListener { shortcuts[name]?.let { openUrl(it) } }
                 isClickable = true
                 isFocusable = true
             }
-            tile.addView(label(symbols[name] ?: "✦", 22f, when (index % 3) {
-                0 -> Color.rgb(255, 164, 143)
-                1 -> Color.rgb(111, 231, 229)
-                else -> Color.rgb(222, 174, 255)
-            }, true))
-            tile.addView(label(name, 14f, Color.WHITE, true).apply { setPadding(0, dp(7), 0, dp(2)) })
-            tile.addView(label(descriptions[name] ?: "Open your space", 10f, Color.rgb(169, 190, 219)))
+            tile.addView(label(symbols[name] ?: "✦", 25f, if (index % 2 == 0) coral else aqua, true))
+            tile.addView(label(name, 14f, ink, true).apply { setPadding(0, dp(5), 0, dp(2)) })
+            tile.addView(label(descriptions[name] ?: "Open your space", 10f, muted))
             val params = GridLayout.LayoutParams().apply {
                 width = 0
-                height = dp(116)
+                height = dp(108)
                 columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
                 setMargins(dp(4), dp(4), dp(4), dp(4))
             }
@@ -235,27 +246,27 @@ class MainActivity : Activity() {
         }
         val noteTile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = shape(Color.rgb(50, 39, 76), 18, Color.rgb(113, 83, 142))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(12), dp(12), dp(12))
+            background = shape(Color.rgb(36, 61, 76), 16)
             setOnClickListener { quickNote() }
         }
-        noteTile.addView(label("＋", 24f, Color.rgb(255, 174, 147), true))
-        noteTile.addView(label("Quick note", 13f, Color.WHITE, true))
-        noteTile.addView(label("Catch it before it goes", 10f, Color.rgb(196, 181, 220)))
+        noteTile.addView(label("＋", 24f, Color.rgb(255, 190, 143), true))
+        noteTile.addView(label("Quick note", 14f, Color.WHITE, true))
+        noteTile.addView(label("Catch it before it goes", 10f, Color.rgb(213, 226, 222)))
         content.addView(noteTile, GridLayout.LayoutParams().apply {
-            width = 0; height = dp(116); columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            width = 0; height = dp(108); columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
             setMargins(dp(4), dp(4), dp(4), dp(4))
         })
     }
 
-    private fun toolbarAction(symbol: String, title: String, action: () -> Unit): LinearLayout =
+    private fun helper(symbol: String, title: String, action: () -> Unit): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(4), dp(5), dp(4), dp(5))
-            addView(label(symbol, 20f, Color.rgb(107, 225, 232), true))
-            addView(label(title, 10f, Color.rgb(222, 230, 244), true))
+            setPadding(dp(3), dp(7), dp(3), dp(7))
+            addView(label(symbol, 20f, coral, true))
+            addView(label(title, 10f, ink, true))
             setOnClickListener { action() }
         }
 
@@ -265,7 +276,7 @@ class MainActivity : Activity() {
 
     private fun addSpace() {
         val input = EditText(this).apply { hint = "Name your space" }
-        AlertDialog.Builder(this).setTitle("Create a space").setView(input)
+        AlertDialog.Builder(this).setTitle("Make it yours").setView(input)
             .setPositiveButton("Create") { _, _ ->
                 val name = input.text.toString().trim()
                 if (name.isNotEmpty() && name !in spaces) { spaces.add(name); activeSpace = name; saveSpaces(); render() }
@@ -282,9 +293,7 @@ class MainActivity : Activity() {
                     activeSpace = name
                     saveSpaces()
                     render()
-                } else if (name == activeSpace) {
-                    Toast.makeText(this, "No change made.", Toast.LENGTH_SHORT).show()
-                }
+                } else if (name == activeSpace) Toast.makeText(this, "No change made.", Toast.LENGTH_SHORT).show()
             }.setNegativeButton("Cancel", null).show()
     }
 
@@ -315,11 +324,58 @@ class MainActivity : Activity() {
 
     private fun captureInfo() {
         AlertDialog.Builder(this).setTitle("Capture")
-            .setMessage("Screen recording and screenshot shortcuts need Android's system capture permissions. We'll add those controls in the next pass.")
+            .setMessage("Screen recording and screenshot shortcuts need Android's system capture permissions. We'll add those controls in a future update.")
             .setPositiveButton("Got it", null).show()
     }
 
     private fun openUrl(url: String) {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+
+    private inner class SunsetScene(context: Activity) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            paint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(Color.rgb(245, 173, 139), Color.rgb(117, 174, 183), Color.rgb(41, 89, 112)), null, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h, paint)
+            paint.shader = null
+            paint.color = Color.rgb(255, 220, 157)
+            canvas.drawCircle(w * .78f, h * .34f, h * .23f, paint)
+            paint.color = Color.rgb(243, 157, 132)
+            for (i in 0..3) canvas.drawRect(w * .61f, h * (.28f + i * .045f), w * .95f, h * (.30f + i * .045f), paint)
+            paint.color = Color.rgb(41, 85, 105)
+            val buildings = listOf(0.02f to .48f, .13f to .36f, .24f to .43f, .36f to .29f, .49f to .40f, .59f to .33f, .88f to .42f, .96f to .31f)
+            buildings.forEachIndexed { i, pair ->
+                val x = w * pair.first
+                val top = h * pair.second
+                val bw = w * if (i % 3 == 0) .075f else .055f
+                canvas.drawRect(x, top, x + bw, h * .76f, paint)
+                paint.color = Color.rgb(255, 221, 169)
+                for (row in 0..3) for (col in 0..1) {
+                    val wx = x + bw * (.2f + col * .43f)
+                    val wy = top + h * (.05f + row * .065f)
+                    canvas.drawRect(wx, wy, wx + dp(2), wy + dp(3), paint)
+                }
+                paint.color = Color.rgb(41, 85, 105)
+            }
+            paint.color = Color.rgb(29, 100, 119)
+            canvas.drawRect(0f, h * .77f, w, h, paint)
+            paint.color = Color.rgb(121, 203, 197)
+            for (i in 0..9) {
+                val x = w * (i / 10f)
+                canvas.drawRect(x, h * (.82f + (i % 3) * .035f), x + w * .07f, h * (.83f + (i % 3) * .035f), paint)
+            }
+            paint.color = Color.rgb(24, 70, 83)
+            canvas.drawRect(w * .06f, h * .62f, w * .075f, h * .86f, paint)
+            for (i in 0..5) {
+                val angle = i * .52f
+                val sx = w * .067f
+                val sy = h * .64f
+                paint.strokeWidth = dp(3).toFloat()
+                canvas.drawLine(sx, sy, sx + kotlin.math.cos(angle) * w * .11f, sy - h * (.10f + (i % 2) * .04f), paint)
+            }
+        }
     }
 }
